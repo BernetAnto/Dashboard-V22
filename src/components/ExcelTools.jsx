@@ -70,10 +70,12 @@ function readWorkbook(rows) {
     const calculatedPerHr = working > 0 ? total / working : 0;
     if (Number.isFinite(perHr) && Math.abs(calculatedPerHr - perHr) > 0.2 && !(perHr === 0 && working <= 8.5)) issues.push('PER HR does not match TOTAL ORDERS / WORKING HRS.');
     const rawNames = clean(r[ix.names]);
+    const extraCells = r.slice(ix.names + 1).map(clean).filter(Boolean);
     const parsed = parseOT(rawNames);
     const otSum = parsed.entries.reduce((s,x)=>s+x.hours,0);
     const otIssues = [];
     if (parsed.malformed.length) otIssues.push('Unparsed name text: ' + parsed.malformed.join(', '));
+    if (extraCells.length) otIssues.push('Unexpected values outside Names and OT Hours: ' + extraCells.join(', '));
     if (parsed.bracketed) otIssues.push('Bracketed hours need review.');
     if (!rawNames && overtime > 0) otIssues.push('OVER TIME exists but employee names are blank.');
     if (rawNames && Math.abs(otSum - overtime) > 0.01) otIssues.push('Employee OT sum (' + otSum + ') does not match OVER TIME (' + overtime + ').');
@@ -83,7 +85,7 @@ function readWorkbook(rows) {
       total_quantity: total, percentage, till_date: till, per_hr: perHr,
       issues, sourceRow: i + 1
     });
-    otRows.push({ work_date: date, overtime, rawNames, entries: parsed.entries, issues: otIssues, sourceRow: i + 1 });
+    otRows.push({ work_date: date, overtime, rawNames, entries: parsed.entries, issues: otIssues, extraCells, sourceRow: i + 1 });
     if (issues.length) warnings.push('Row ' + (i+1) + ' (' + fmtDate(date) + '): ' + issues.join(' '));
   }
   const seen = new Set();
@@ -133,9 +135,8 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   const resolved = (code) => {
     const key = norm(code);
     const existing = savedAliases.find(a => a.normalized_alias === key);
-    if (existing) return existing.employee_id;
     const exact = employees.find(e => norm(e.name) === key);
-    return mapping[key] || exact?.id || '';
+    return mapping[key] || existing?.employee_id || exact?.id || '';
   };
 
   const mappedCount = aliasCodes.filter(c => resolved(c)).length;
@@ -173,7 +174,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   const saveMappings = async () => {
     if (!unresolvedCodes.length) return;
     setBusy(true); setError('');
-    const payload = aliasCodes.filter(code => mapping[norm(code)] && !savedAliases.some(a => a.normalized_alias === norm(code))).map(code => ({
+    const payload = aliasCodes.filter(code => mapping[norm(code)] && savedAliases.find(a => a.normalized_alias === norm(code))?.employee_id !== mapping[norm(code)]).map(code => ({
       department_id: userId, employee_id: mapping[norm(code)], alias: code, normalized_alias: norm(code)
     }));
     if (payload.length) {
@@ -248,7 +249,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
       {activeTab==='mapping' && <>
         <div className="excel-note"><Link2 size={15}/> Map each Excel short code to the correct employee once. The mapping is saved for future uploads.</div>
         {!employees.length?<div className="excel-alert">Add employees in the Employees page before mapping names.</div>:<div className="table-wrap"><table><thead><tr><th>EXCEL CODE</th><th>MAP TO EMPLOYEE</th><th>STATUS</th></tr></thead><tbody>{aliasCodes.map(code=>{const key=norm(code);const id=resolved(code);return <tr key={code}><td><b>{code}</b></td><td><select className="status-select" value={id} onChange={e=>setMapping(old=>({...old,[key]:e.target.value}))}><option value="">Choose employee</option>{employees.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></td><td>{id?<span className="excel-good">Mapped</span>:<span className="excel-bad">Needs mapping</span>}</td></tr>})}</tbody></table></div>}
-        <button className="primary" disabled={busy||!aliasCodes.some(code=>mapping[norm(code)] && !savedAliases.some(a=>a.normalized_alias===norm(code)))} onClick={saveMappings}><Save size={15}/> Save name mappings</button>
+        <button className="primary" disabled={busy||!aliasCodes.some(code=>mapping[norm(code)] && savedAliases.find(a=>a.normalized_alias===norm(code))?.employee_id !== mapping[norm(code)])} onClick={saveMappings}><Save size={15}/> Save name mappings</button>
       </>}
       {activeTab==='ot' && <>
         <div className="excel-note"><Users size={15}/> Employee OT is saved to the separate Employee OT page. Each row must match the Excel OVER TIME total before import.</div>
