@@ -198,16 +198,41 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
 
   const saveProduction = async () => {
     if (!parsed || parsed.production.some(p => p.issues.length)) return;
-    setBusy(true); setError('');
-    const payload = parsed.production.map(p => ({
-      department_id: userId, work_date: p.work_date, orders_quantity: p.orders_quantity,
-      idc_quantity: p.idc_quantity, rejection_quantity: p.rejection_quantity,
-      total_quantity: p.total_quantity, percentage: p.percentage, till_date: p.till_date, per_hr: p.per_hr
-    }));
-    const { error: e } = await supabase.from('production_entries').upsert(payload, { onConflict: 'department_id,work_date' });
-    if (e) setError(e.message);
-    else { setNotice(payload.length + ' production dates imported successfully.'); setProductionImported(true); onComplete?.(); if (otImported) clearPreview(); }
-    setBusy(false);
+    if (!supabase || !userId) {
+      setError('Database session is missing. Please sign in again and retry the import.');
+      return;
+    }
+    if (!parsed.production.length) {
+      setError('No valid production dates were found in this Excel file.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    try {
+      const payload = parsed.production.map(p => ({
+        department_id: userId, work_date: p.work_date, orders_quantity: p.orders_quantity,
+        idc_quantity: p.idc_quantity, rejection_quantity: p.rejection_quantity,
+        total_quantity: p.total_quantity, percentage: p.percentage, till_date: p.till_date, per_hr: p.per_hr
+      }));
+
+      const { data, error: saveError } = await supabase
+        .from('production_entries')
+        .upsert(payload, { onConflict: 'department_id,work_date' })
+        .select('id, work_date');
+
+      if (saveError) throw saveError;
+
+      setProductionImported(true);
+      setNotice((data?.length ?? payload.length) + ' production dates imported successfully. Production and Overview are refreshing now.');
+      if (onComplete) await onComplete();
+      if (otImported) clearPreview();
+    } catch (e) {
+      console.error('Production Excel import failed:', e);
+      setError(e?.message || e?.details || 'Production import failed. Please refresh and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveEmployeeOT = async () => {
