@@ -152,6 +152,8 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
       const entries = row.entries.map(e => ({ ...e, employee_id: resolved(e.code) }));
       const problems = [...row.issues];
       if (entries.some(e => !e.employee_id)) problems.push('One or more employee codes are not mapped.');
+      const mappedIds = entries.filter(e => e.employee_id).map(e => e.employee_id);
+      if (new Set(mappedIds).size !== mappedIds.length) problems.push('Multiple Excel codes map to the same employee on this date.');
       return { ...row, mappedEntries: entries, problems };
     });
   }, [parsed, mapping, savedAliases, employees]);
