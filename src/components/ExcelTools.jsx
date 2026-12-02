@@ -60,7 +60,7 @@ function readWorkbook(rows) {
     const date = isoDate(r[ix.date]);
     if (!date) continue;
     const orders = num(r[ix.orders]), idc = num(r[ix.idc]), rejection = num(r[ix.rejection]);
-    const total = num(r[ix.total]), percentage = num(r[ix.pct]), till = num(r[ix.till]), perHr = num(r[ix.perHr]);
+    const total = num(r[ix.total]), percentage = num(r[ix.percentage]), till = num(r[ix.till]), perHr = num(r[ix.perHr]);
     const working = num(r[ix.working]), overtime = num(r[ix.overtime]);
     const issues = [];
     if ([orders,idc,rejection,total,percentage,till,perHr,working,overtime].some(x => Number.isNaN(x))) issues.push('One or more numeric cells are invalid.');
