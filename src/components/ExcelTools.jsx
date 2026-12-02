@@ -209,8 +209,8 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   };
 
   const saveEmployeeOT = async () => {
-    const blocked = otReadyRows.filter(r => r.problems.length);
-    if (!parsed || blocked.length || unresolvedCodes.length) return;
+    const eligibleRows = otReadyRows.filter(r => r.problems.length === 0);
+    if (!parsed || !eligibleRows.length || unresolvedCodes.length) return;
     setBusy(true); setError('');
     const mapPayload = aliasCodes.map(code => ({
       department_id: userId, employee_id: resolved(code), alias: code, normalized_alias: norm(code)
@@ -219,7 +219,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
       const { error: mapError } = await supabase.from('employee_aliases').upsert(mapPayload, { onConflict: 'department_id,normalized_alias' });
       if (mapError) { setError(mapError.message); setBusy(false); return; }
     }
-    const payload = otReadyRows.flatMap(row => row.mappedEntries.map(entry => ({
+    const payload = eligibleRows.flatMap(row => row.mappedEntries.map(entry => ({
       department_id: userId, employee_id: entry.employee_id, work_date: row.work_date,
       overtime_hours: entry.hours, source_text: row.rawNames
     })));
@@ -259,9 +259,9 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
       </>}
       {activeTab==='ot' && <>
         <div className="excel-note"><Users size={15}/> Employee OT is saved to the separate Employee OT page. Each row must match the Excel OVER TIME total before import.</div>
-        {otIssues.length>0&&<div className="excel-alert"><AlertTriangle size={16}/>{otIssues.length} dates need review. Unmapped names, malformed text or OT total mismatches are not imported.</div>}
+        {otIssues.length>0&&<div className="excel-alert"><AlertTriangle size={16}/>{otIssues.length} dates need review. Only valid dates will be imported; flagged dates will be skipped until corrected and uploaded again.</div>}
         <div className="table-wrap"><table><thead><tr><th>DATE</th><th>RAW NAMES & OT</th><th>PARSED EMPLOYEES</th><th>EXCEL OT</th><th>PARSED OT</th><th>VALIDATION</th></tr></thead><tbody>{otReadyRows.map(r=><tr key={r.work_date}><td>{fmtDate(r.work_date)}</td><td className="raw-ot">{r.rawNames || '—'}</td><td>{r.mappedEntries.map(e=>(employees.find(p=>p.id===e.employee_id)?.name || e.code)+' '+e.hours+'h').join(', ') || '—'}</td><td>{r.overtime}</td><td>{r.entries.reduce((s,e)=>s+e.hours,0)}</td><td>{r.problems.length?<span className="excel-bad">{r.problems.join(' ')}</span>:<span className="excel-good">Valid</span>}</td></tr>)}</tbody></table></div>
-        <button className="primary" disabled={busy||otIssues.length>0||!otReadyRows.length} onClick={saveEmployeeOT}><Save size={15}/> Confirm employee OT import</button>
+        <button className="primary" disabled={busy||unresolvedCodes.length>0||otReadyRows.every(r=>r.problems.length>0)} onClick={saveEmployeeOT}><Save size={15}/> Import valid employee OT rows ({otReadyRows.filter(r=>r.problems.length===0).length})</button>
         {extraWarnings.length>0&&<p className="compare-note">Special formats such as bracketed hours or incomplete hyphenated names require manual correction in Excel before OT import.</p>}
       </>}
     </>}
