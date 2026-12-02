@@ -43,16 +43,17 @@ function parseOT(raw) {
 function readWorkbook(rows) {
   const headerIndex = rows.findIndex(r => r.some(c => norm(c) === 'DATE') && r.some(c => norm(c).includes('NAMESANDOTHOURS')));
   if (headerIndex < 0) throw new Error('DATE and Names and OT Hours headings were not found in the same header row.');
-  const header = rows[headerIndex].map(norm);
+  const headerRaw = rows[headerIndex].map(clean);
+  const header = headerRaw.map(norm);
   const col = (name) => header.findIndex(x => x === name);
   const ix = {
     date: col('DATE'), orders: col('ORDERQTY'), idc: col('IDC'), rejection: col('REJECTIONQTY'),
     total: col('TOTALORDERS'), pct: col(''), till: col('TILLDATE'), perHr: col('PERHR'),
     working: col('WORKINGHRS'), overtime: col('OVERTIME'), names: header.findIndex(x => x.includes('NAMESANDOTHOURS'))
   };
-  ix.pct = header.findIndex(x => x === '%' || x === 'PERCENTAGE');
-  const missing = ['DATE','ORDERQTY','IDC','REJECTIONQTY','TOTALORDERS','TILLDATE','PERHR','WORKINGHRS','OVERTIME'].filter(k => ix[k.toLowerCase()] < 0);
-  if (ix.names < 0 || missing.length) throw new Error('Required columns missing: ' + missing.join(', '));
+  const required = [['DATE',ix.date],['ORDER QTY',ix.orders],['IDC',ix.idc],['REJECTION QTY',ix.rejection],['TOTAL ORDERS',ix.total],['%',ix.percentage],['TILL DATE',ix.till],['PER HR',ix.perHr],['WORKING HRS',ix.working],['OVER TIME',ix.overtime],['Names and OT Hours',ix.names]];
+  const missing = required.filter(([,index]) => index < 0).map(([name]) => name);
+  if (missing.length) throw new Error('Required columns missing: ' + missing.join(', '));
   const production = [], otRows = [], warnings = [];
   for (let i = headerIndex + 1; i < rows.length; i++) {
     const r = rows[i] || [];
@@ -66,6 +67,8 @@ function readWorkbook(rows) {
     if (orders + idc + rejection !== total) issues.push('TOTAL ORDERS does not equal ORDER QTY + IDC + REJECTION QTY.');
     const calculatedPct = total ? ((orders + idc) / total) * 100 : 0;
     if (Number.isFinite(percentage) && Math.abs(calculatedPct - percentage) > 0.16) issues.push('Percentage does not match the calculated value.');
+    const calculatedPerHr = working > 0 ? total / working : 0;
+    if (Number.isFinite(perHr) && Math.abs(calculatedPerHr - perHr) > 0.2 && !(perHr === 0 && working <= 8.5)) issues.push('PER HR does not match TOTAL ORDERS / WORKING HRS.');
     const rawNames = clean(r[ix.names]);
     const parsed = parseOT(rawNames);
     const otSum = parsed.entries.reduce((s,x)=>s+x.hours,0);
@@ -170,7 +173,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   const saveMappings = async () => {
     if (!unresolvedCodes.length) return;
     setBusy(true); setError('');
-    const payload = unresolvedCodes.filter(code => mapping[norm(code)]).map(code => ({
+    const payload = aliasCodes.filter(code => mapping[norm(code)] && !savedAliases.some(a => a.normalized_alias === norm(code))).map(code => ({
       department_id: userId, employee_id: mapping[norm(code)], alias: code, normalized_alias: norm(code)
     }));
     if (payload.length) {
@@ -245,7 +248,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
       {activeTab==='mapping' && <>
         <div className="excel-note"><Link2 size={15}/> Map each Excel short code to the correct employee once. The mapping is saved for future uploads.</div>
         {!employees.length?<div className="excel-alert">Add employees in the Employees page before mapping names.</div>:<div className="table-wrap"><table><thead><tr><th>EXCEL CODE</th><th>MAP TO EMPLOYEE</th><th>STATUS</th></tr></thead><tbody>{aliasCodes.map(code=>{const key=norm(code);const id=resolved(code);return <tr key={code}><td><b>{code}</b></td><td><select className="status-select" value={id} onChange={e=>setMapping(old=>({...old,[key]:e.target.value}))}><option value="">Choose employee</option>{employees.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></td><td>{id?<span className="excel-good">Mapped</span>:<span className="excel-bad">Needs mapping</span>}</td></tr>})}</tbody></table></div>}
-        <button className="primary" disabled={busy||!unresolvedCodes.some(code=>mapping[norm(code)])} onClick={saveMappings}><Save size={15}/> Save name mappings</button>
+        <button className="primary" disabled={busy||!aliasCodes.some(code=>mapping[norm(code)] && !savedAliases.some(a=>a.normalized_alias===norm(code)))} onClick={saveMappings}><Save size={15}/> Save name mappings</button>
       </>}
       {activeTab==='ot' && <>
         <div className="excel-note"><Users size={15}/> Employee OT is saved to the separate Employee OT page. Each row must match the Excel OVER TIME total before import.</div>
