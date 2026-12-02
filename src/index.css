@@ -17,3 +17,32 @@
 header .head-actions{transform:translateY(5px)}
 header .icon-btn{width:42px;height:42px}
 @media(max-width:720px){header .head-actions{transform:translateY(6px)}header .icon-btn{width:42px;height:42px}.mobile-menu{transform:translateY(5px);width:42px;height:42px;display:grid;place-items:center}.compare-date-grid{grid-template-columns:1fr}.save-watermark{right:8px;bottom:8px;font-size:8px;max-width:calc(100vw - 16px)}.comparison-table table{min-width:560px}}
+
+
+/* Excel import and employee OT */
+.excel-panel{min-width:0}
+.excel-upload{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.excel-drop{position:relative;display:flex;align-items:center;gap:13px;flex:1;min-width:250px;padding:18px;border:1px dashed #9484ff88;border-radius:13px;background:#8172df0b;color:#a99cff;cursor:pointer}
+.excel-drop b{display:block;color:var(--text);font-size:12px}
+.excel-drop small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.excel-drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.excel-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.excel-summary>div{padding:13px;border:1px solid var(--line);border-radius:11px;background:#8172df0b;min-width:0}
+.excel-summary small{display:block;color:var(--muted);font-size:9px;letter-spacing:.8px;margin-bottom:7px}
+.excel-summary b{font:800 19px Manrope;color:var(--text)}
+.excel-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:17px 0}
+.excel-tabs button{border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--muted);padding:9px 13px;font-size:10px;cursor:pointer}
+.excel-tabs button.selected{background:#8172df24;border-color:#8172df66;color:#a99cff}
+.excel-note{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid #5fc69b35;background:#5fc69b0d;color:var(--muted);border-radius:10px;font-size:10px;line-height:1.6;margin:12px 0}
+.excel-note svg{color:#5fc69b;flex-shrink:0;margin-top:1px}
+.excel-alert{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid #e3a15c55;background:#e3a15c12;color:#e3a15c;border-radius:10px;font-size:10px;line-height:1.6;margin:12px 0}
+.excel-alert svg{flex-shrink:0;margin-top:1px}
+.excel-good{color:#5fc69b;font-size:10px;font-weight:700}
+.excel-bad{color:#ed9c69;font-size:10px;white-space:normal;min-width:160px;display:inline-block;line-height:1.5}
+.raw-ot{max-width:240px;white-space:normal;line-height:1.5}
+.excel-panel .primary{margin-top:14px}
+.ot-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.ot-filter label{display:grid;gap:6px;font-size:10px;color:var(--muted)}
+.ot-filter input{padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.ot-filter label:nth-child(2){display:flex;align-items:end}
+@media(max-width:720px){.excel-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.excel-drop{min-width:100%}.excel-tabs button{flex:1;padding:9px 7px}.ot-filter{align-items:stretch}.ot-filter label{flex:1}.ot-filter label:nth-child(2){display:grid}.ot-filter .outline{width:100%}}
