@@ -48,7 +48,7 @@ function readWorkbook(rows) {
   const col = (name) => header.findIndex(x => x === name);
   const ix = {
     date: col('DATE'), orders: col('ORDERQTY'), idc: col('IDC'), rejection: col('REJECTIONQTY'),
-    total: col('TOTALORDERS'), pct: col(''), till: col('TILLDATE'), perHr: col('PERHR'),
+    total: col('TOTALORDERS'), percentage: headerRaw.findIndex(x => x === '%' || norm(x) === 'PERCENTAGE'), till: col('TILLDATE'), perHr: col('PERHR'),
     working: col('WORKINGHRS'), overtime: col('OVERTIME'), names: header.findIndex(x => x.includes('NAMESANDOTHOURS'))
   };
   const required = [['DATE',ix.date],['ORDER QTY',ix.orders],['IDC',ix.idc],['REJECTION QTY',ix.rejection],['TOTAL ORDERS',ix.total],['%',ix.percentage],['TILL DATE',ix.till],['PER HR',ix.perHr],['WORKING HRS',ix.working],['OVER TIME',ix.overtime],['Names and OT Hours',ix.names]];
