@@ -3,9 +3,10 @@ import {
   LayoutDashboard, Users, CalendarCheck, Factory, Settings, LogOut, Plus,
   Search, Sun, Moon, Menu, X, Trash2, Pencil, Clock3, CheckCircle2,
   AlertCircle, LockKeyhole, RefreshCw, TrendingUp, ClipboardList, Save,
-  ChevronRight, Building2, ArrowLeftRight
+  ChevronRight, Building2, ArrowLeftRight, FileSpreadsheet
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { ExcelImportPage, EmployeeOTPage } from './components/ExcelTools';
 
 const today = () => {
   const d = new Date();
@@ -54,7 +55,7 @@ export default function App() {
   const userId = session?.user?.id;
   const nav = [
     ['Overview', LayoutDashboard], ['Comparison', ArrowLeftRight], ['Employees', Users],
-    ['Attendance', CalendarCheck], ['Production', Factory], ['Settings', Settings]
+    ['Attendance', CalendarCheck], ['Production', Factory], ['Employee OT', Clock3], ['Excel Import', FileSpreadsheet], ['Settings', Settings]
   ];
 
   useEffect(() => {
@@ -298,6 +299,8 @@ export default function App() {
             {production.length===0?<EmptyState text="No production entries yet."/>:<div className="table-wrap"><table><thead><tr><th>DATE</th><th>ORDERS</th><th>IDC</th><th>REJECTION</th><th>TOTAL</th><th>%</th><th>LAST SAVED</th><th>ACTION</th></tr></thead><tbody>{production.map(item=><tr key={item.id}><td>{item.work_date}</td><td>{fmt(item.orders_quantity)}</td><td>{fmt(item.idc_quantity)}</td><td>{fmt(item.rejection_quantity)}</td><td><b>{fmt(item.total_quantity)}</b></td><td><span className="percent-pill">{fmt(item.percentage)}%</span></td><td>{fmtSavedAt(savedAt(item))}</td><td><div className="row-actions"><button className="icon-action" onClick={()=>editProduction(item)} title="Edit"><Pencil size={15}/></button><button className="icon-action danger" onClick={()=>deleteProduction(item.id)} title="Delete"><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>}
           </section>
         </div>}
+        {page==='Employee OT' && <EmployeeOTPage supabase={supabase} userId={userId} employees={employees}/>}
+        {page==='Excel Import' && <ExcelImportPage supabase={supabase} userId={userId} employees={employees} onComplete={loadData} setNotice={setNotice}/>}
         {page==='Settings' && <section className="panel glass settings-panel"><div className="panel-head"><div><h3>Department settings</h3><p>Manage your department account and security.</p></div><Settings size={19} className="panel-icon"/></div><div className="settings-account"><div className="avatar large-avatar"><Building2/></div><div><b>{department}</b><small>Department workspace</small></div></div><form className="password-form" onSubmit={changePassword}><h4>Change password</h4><p>Your initial password is the department name. Choose a new password to secure this account.</p><label>New password<input type="password" minLength="8" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="At least 8 characters" required/></label><label>Confirm new password<input type="password" minLength="8" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Re-enter new password" required/></label><button className="primary"><LockKeyhole size={16}/> Update password</button></form><button className="outline signout-button" onClick={signOut}><LogOut size={16}/> Sign out</button></section>}
       </div>
       {latestSaved && <div className="save-watermark">LAST SAVED · {fmtSavedAt(latestSaved)}</div>}
