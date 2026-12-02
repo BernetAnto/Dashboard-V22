@@ -46,3 +46,6 @@ header .icon-btn{width:42px;height:42px}
 .ot-filter input{padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
 .ot-filter label:nth-child(2){display:flex;align-items:end}
 @media(max-width:720px){.excel-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.excel-drop{min-width:100%}.excel-tabs button{flex:1;padding:9px 7px}.ot-filter{align-items:stretch}.ot-filter label{flex:1}.ot-filter label:nth-child(2){display:grid}.ot-filter .outline{width:100%}}
+
+.excel-preview-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:10px;margin:12px 0}
+@media(max-width:720px){.excel-preview-actions{align-items:stretch;flex-direction:column}}
