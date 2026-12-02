@@ -84,7 +84,7 @@ function readWorkbook(rows) {
     if (new Set(parsed.entries.map(x=>x.code)).size !== parsed.entries.length) otIssues.push('Duplicate employee code in this row.');
     production.push({
       work_date: date, orders_quantity: orders, idc_quantity: idc, rejection_quantity: rejection,
-      total_quantity: total, percentage, till_date: till, per_hr: perHr,
+      total_quantity: total, percentage, till_date: till, per_hr: perHr, working_hours: working,
       issues, sourceRow: i + 1
     });
     otRows.push({ work_date: date, overtime, rawNames, entries: parsed.entries, issues: otIssues, extraCells, sourceRow: i + 1 });
@@ -111,6 +111,30 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   const [productionImported, setProductionImported] = useState(false);
   const [otImported, setOtImported] = useState(false);
   const clearPreview = () => { setParsed(null); setFileName(''); setMapping({}); setError(''); setProductionImported(false); setOtImported(false); };
+  const updateProductionRow = (sourceRow, field, value) => {
+    setParsed(current => {
+      if (!current) return current;
+      const production = current.production.map(p => {
+        if (p.sourceRow !== sourceRow) return p;
+        const next = { ...p, [field]: field === 'work_date' ? value : (value === '' ? 0 : Number(value)) };
+        next.total_quantity = Number(next.orders_quantity || 0) + Number(next.idc_quantity || 0) + Number(next.rejection_quantity || 0);
+        next.percentage = next.total_quantity ? ((Number(next.orders_quantity || 0) + Number(next.idc_quantity || 0)) / next.total_quantity) * 100 : 0;
+        const issues = [];
+        if (![next.orders_quantity,next.idc_quantity,next.rejection_quantity,next.till_date,next.per_hr].every(x => Number.isFinite(Number(x)))) issues.push('One or more numeric cells are invalid.');
+        if ([next.orders_quantity,next.idc_quantity,next.rejection_quantity,next.total_quantity].some(x => Number(x) < 0)) issues.push('Quantities cannot be negative.');
+        const calculatedPerHr = next.working_hours > 0 ? next.total_quantity / next.working_hours : 0;
+        if (Number.isFinite(Number(next.per_hr)) && Math.abs(calculatedPerHr - Number(next.per_hr)) > 0.2 && !(Number(next.per_hr) === 0 && next.working_hours <= 8.5)) issues.push('PER HR does not match TOTAL ORDERS / WORKING HRS.');
+        next.issues = issues;
+        return next;
+      });
+      const seen = new Set();
+      production.forEach(p => {
+        if (seen.has(p.work_date)) p.issues = [...p.issues, 'Duplicate date in Excel file. Change this date to a unique date.'];
+        seen.add(p.work_date);
+      });
+      return { ...current, production };
+    });
+  };
 
   useEffect(() => {
     let live = true;
@@ -276,7 +300,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
       {activeTab==='production' && <>
         <div className="excel-note"><CheckCircle2 size={15}/> Import includes DATE, ORDER QTY, IDC, REJECTION QTY, TOTAL ORDERS, %, TILL DATE and PER HR. Working hours, team members and absent are not imported.</div>
         {productionIssues.length>0&&<div className="excel-alert"><AlertTriangle size={16}/>{productionIssues.length} production rows have validation errors. Fix the source Excel before importing these rows.</div>}
-        <div className="table-wrap"><table><thead><tr><th>DATE</th><th>ORDERS</th><th>IDC</th><th>REJECTION</th><th>TOTAL</th><th>%</th><th>TILL DATE</th><th>PER HR</th><th>VALIDATION</th></tr></thead><tbody>{parsed.production.map(p=><tr key={p.work_date}><td>{fmtDate(p.work_date)}</td><td>{p.orders_quantity}</td><td>{p.idc_quantity}</td><td>{p.rejection_quantity}</td><td>{p.total_quantity}</td><td>{p.percentage}</td><td>{p.till_date}</td><td>{p.per_hr}</td><td>{p.issues.length?<span className="excel-bad">{p.issues.join(' ')}</span>:<span className="excel-good">Valid</span>}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap"><table><thead><tr><th>DATE (EDIT)</th><th>ORDERS</th><th>IDC</th><th>REJECTION</th><th>TOTAL</th><th>%</th><th>TILL DATE</th><th>PER HR</th><th>VALIDATION / EDIT</th></tr></thead><tbody>{parsed.production.map(p=><tr key={p.sourceRow}><td><input aria-label="Work date" type="date" value={p.work_date} onChange={e=>updateProductionRow(p.sourceRow,'work_date',e.target.value)}/></td><td><input aria-label="Orders quantity" type="number" min="0" value={p.orders_quantity} onChange={e=>updateProductionRow(p.sourceRow,'orders_quantity',e.target.value)}/></td><td><input aria-label="IDC quantity" type="number" min="0" value={p.idc_quantity} onChange={e=>updateProductionRow(p.sourceRow,'idc_quantity',e.target.value)}/></td><td><input aria-label="Rejection quantity" type="number" min="0" value={p.rejection_quantity} onChange={e=>updateProductionRow(p.sourceRow,'rejection_quantity',e.target.value)}/></td><td>{p.total_quantity}</td><td>{Number(p.percentage).toFixed(2)}%</td><td><input aria-label="Till date" type="number" min="0" step="0.01" value={p.till_date} onChange={e=>updateProductionRow(p.sourceRow,'till_date',e.target.value)}/></td><td><input aria-label="Per hour" type="number" min="0" step="0.01" value={p.per_hr} onChange={e=>updateProductionRow(p.sourceRow,'per_hr',e.target.value)}/></td><td>{p.issues.length?<span className="excel-bad">{p.issues.join(' ')}</span>:<span className="excel-good">Valid · Editable</span>}</td></tr>)}</tbody></table></div>
         <button className="primary" disabled={busy||productionIssues.length>0||!parsed.production.length} onClick={saveProduction}><Save size={15}/> Confirm production import ({parsed.rowCount} days)</button>
       </>}
       {activeTab==='mapping' && <>
