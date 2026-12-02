@@ -106,6 +106,9 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   const [savedAliases, setSavedAliases] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState('production');
+  const [productionImported, setProductionImported] = useState(false);
+  const [otImported, setOtImported] = useState(false);
+  const clearPreview = () => { setParsed(null); setFileName(''); setMapping({}); setError(''); setProductionImported(false); setOtImported(false); };
 
   useEffect(() => {
     let live = true;
@@ -154,7 +157,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
   const onFile = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    setError(''); setParsed(null); setFileName(file.name); setBusy(true);
+    setError(''); setParsed(null); setFileName(file.name); setProductionImported(false); setOtImported(false); setBusy(true);
     try {
       const data = await file.arrayBuffer();
       const workbook = XLSX.read(data, { type: 'array', cellDates: true });
@@ -199,7 +202,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
     }));
     const { error: e } = await supabase.from('production_entries').upsert(payload, { onConflict: 'department_id,work_date' });
     if (e) setError(e.message);
-    else { setNotice(payload.length + ' production dates imported successfully.'); onComplete?.(); }
+    else { setNotice(payload.length + ' production dates imported successfully.'); setProductionImported(true); onComplete?.(); if (otImported) clearPreview(); }
     setBusy(false);
   };
 
@@ -220,7 +223,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
     })));
     const { error: e } = await supabase.from('employee_overtime_entries').upsert(payload, { onConflict: 'department_id,employee_id,work_date' });
     if (e) setError(e.message);
-    else { setNotice(payload.length + ' employee OT records imported successfully.'); onComplete?.(); }
+    else { setNotice(payload.length + ' employee OT records imported successfully.'); setOtImported(true); onComplete?.(); if (productionImported) clearPreview(); }
     setBusy(false);
   };
 
@@ -233,6 +236,7 @@ export function ExcelImportPage({ supabase, userId, employees, onComplete, setNo
     <div className="excel-upload"><label className="excel-drop"><Upload size={22}/><b>{fileName || 'Choose an Excel file'}</b><small>.xlsx, .xls or .csv · Read locally in this browser</small><input type="file" accept=".xlsx,.xls,.csv" onChange={onFile}/></label>{busy&&<span className="live"><i/> PROCESSING</span>}</div>
     {error && <div className="excel-alert"><AlertCircle size={16}/>{error}</div>}
     {parsed && <>
+      <div className="excel-preview-actions"><span>{productionImported ? 'Production imported' : 'Production pending'} · {otImported ? 'Employee OT imported' : 'Employee OT pending'}</span><button className="outline" onClick={clearPreview}>Clear file preview</button></div>
       <div className="excel-summary">
         <div><small>DAILY ROWS</small><b>{parsed.rowCount}</b></div>
         <div><small>PRODUCTION ISSUES</small><b>{productionIssues.length}</b></div>
