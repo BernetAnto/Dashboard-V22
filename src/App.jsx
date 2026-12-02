@@ -67,17 +67,24 @@ export default function App() {
 
   const loadData = useCallback(async () => {
     if (!supabase || !userId) return;
-    const [e, a, p] = await Promise.all([
-      supabase.from('employees').select('*').order('name'),
-      supabase.from('attendance').select('*').eq('work_date', selectedDate),
-      supabase.from('production_entries').select('*').order('work_date', { ascending: false })
-    ]);
-    const error = e.error || a.error || p.error;
-    if (error) setNotice(error.message);
-    else {
+    try {
+      const [e, a, p] = await Promise.all([
+        supabase.from('employees').select('*').order('name'),
+        supabase.from('attendance').select('*').eq('work_date', selectedDate),
+        supabase.from('production_entries').select('*').order('work_date', { ascending: false })
+      ]);
+      const error = e.error || a.error || p.error;
+      if (error) {
+        console.error('Dashboard data refresh failed:', error);
+        setNotice('Data refresh failed: ' + error.message);
+        return;
+      }
       setEmployees(e.data || []);
       setAttendance(a.data || []);
       setProduction(p.data || []);
+    } catch (error) {
+      console.error('Dashboard data refresh failed:', error);
+      setNotice('Data refresh failed: ' + (error?.message || 'Please check your internet connection and refresh.'));
     }
   }, [userId, selectedDate]);
 
